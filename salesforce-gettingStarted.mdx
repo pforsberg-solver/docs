@@ -1,3 +1,236 @@
 ---
 title: "Getting Started"
+description: "Connect Salesforce to Solver, choose and filter data, and understand the connector's limitations."
 ---
+
+The Salesforce connector loads records from Salesforce standard and custom objects into the Solver Data Warehouse. It only reads data and never changes anything in Salesforce.
+
+## 1. Before You Begin
+
+You need access in both Solver and Salesforce. Ask your Salesforce administrator to confirm the Salesforce items before you start.
+
+### Required access
+
+| Where | Access | Why you need it |
+| --- | --- | --- |
+| Solver | Permission to create, edit, and delete integrations | Set up the Salesforce integration |
+| Solver | Permission to run and cancel integrations | Load the data |
+| Salesforce | **API Enabled** on the connecting user | The connector uses the Salesforce REST API |
+| Salesforce | Read access to each object and field you want to load | The connector can only load data that the connecting user can see |
+
+> **Tip:** Use a dedicated Salesforce user for the integration. Data loads then don’t depend on one employee’s account.
+
+### What you’ll need
+
+- A Salesforce edition with API access, such as Enterprise, Unlimited, or Performance.
+- The type of Salesforce environment you are connecting to: **Production** or **Sandbox**.
+- The names of the Salesforce objects and fields you want to load.
+- A browser that allows pop-ups from Solver, if you sign in through Salesforce.
+
+### Prepare Salesforce for OAuth
+
+A Salesforce administrator completes this setup once, before anyone connects from Solver. The connector uses Solver’s own Salesforce app, so you don’t need to create a connected app or enter a consumer key, consumer secret, or security token.
+
+1. **Set up the connecting user.** Turn on **API Enabled** and give the user read access to every object and field you want to load.
+2. **Install the Solver app.** In Salesforce **Setup**, open **Connected Apps OAuth Usage**, find Solver, and install it. Salesforce [blocks most users from apps that aren’t installed](https://admin.salesforce.com/blog/2025/get-ready-for-changes-to-connected-app-usage-restrictions).
+3. **Give the user access to the app.** Check **Permitted Users** in the app’s OAuth policies. If only admin-approved users are allowed, assign the connecting user’s profile or permission set to the app.
+4. **Check IP restrictions.** If your org limits access by IP address, set the app’s **IP Relaxation** policy to **Relax IP restrictions**. Or ask Solver Support for the IP addresses to allow. These addresses can change without notice.
+
+> **Note:** If Solver isn’t listed under **Connected Apps OAuth Usage**, an administrator with the **Approve Uninstalled Connected Apps** permission may need to sign in through Solver once. The app should then appear in the list.
+
+## 2. How the Salesforce Connector Works
+
+Each load signs in to Salesforce, requests the fields you selected from an object, and passes the matching records to Solver.
+
+```
+Sign in → Choose an object → Select fields → Add filters → Run → Solver Data Warehouse
+```
+
+The connector has two sign-in methods. Use **Salesforce sign-in (OAuth)** for every new integration.
+
+|  | Salesforce sign-in (OAuth) | Username and password |
+| --- | --- | --- |
+| **How it works** | You sign in on Salesforce’s own login page and approve access | You enter Salesforce credentials in Solver |
+| **What you enter in Solver** | The Salesforce environment | Username, password, security token, consumer key, consumer secret, and Salesforce environment |
+| **Your own Salesforce connected app** | Not needed | Required |
+| **Available after February 20, 2027** | Yes | No |
+
+> **Important:** Salesforce stops the username-password sign-in for connected apps on [February 20, 2027](https://trailhead.salesforce.com/content/learn/modules/salesforce-architect-certification-maintenance-winter-27/discover-whats-new-with-platform-identity-and-access-management-for-winter-27). It is already blocked in Salesforce orgs created from Summer ‘26. Move existing integrations to Salesforce sign-in before that date.
+
+## 3. Step 1: Connect to Salesforce
+
+Start every new Salesforce integration from the Integration Marketplace.
+
+1. Go to **Data** > **Integrations**.
+2. Click **Add New** in the upper-right corner.
+3. In the **Integration Marketplace**, select **Salesforce**.
+4. Follow Option A or Option B below.
+
+### Option A: Sign in through Salesforce (recommended)
+
+1. Choose the Salesforce environment: **Production** or **Sandbox**.
+2. Click **Authenticate**. A Salesforce login window opens.
+3. Log in as the connecting user, not your own account. Solver can load only what that user can see.
+4. Review the permissions and click **Allow**.
+5. Return to Solver and continue.
+
+> **Note:** Solver requests the Salesforce `full` and `refresh_token` scopes. These allow access to everything the connecting user can access, and let scheduled loads run without a new login. The connector only reads data.
+
+#### Keep the connection working
+
+Scheduled loads stop if Salesforce ends Solver’s access. Restore access in Salesforce, then sign in again from Solver.
+
+| Cause | What to do |
+| --- | --- |
+| The connecting user is deactivated or loses **API Enabled** | Reactivate the user or restore the permission |
+| An administrator revokes or blocks the Solver app | Unblock the app and confirm that it is installed |
+| The app’s refresh token policy ends the connection | Ask your administrator to review the policy |
+
+### Option B: Use a username and password (existing setups only)
+
+This option needs a Salesforce connected app that you already have. Salesforce now turns off the creation of new connected apps by default.
+
+| Field | What to enter |
+| --- | --- |
+| **Username** | The Salesforce username, in email format |
+| **Password** | The password for that user |
+| **Security Token** | The token Salesforce emailed to that user. Don’t add it to the password; Solver does that for you |
+| **Consumer Key** | From your Salesforce connected app |
+| **Consumer Secret** | From your Salesforce connected app |
+| **Salesforce Server** | **Production** or **Sandbox** |
+
+> **Important:** All six fields are required. Salesforce issues a new security token when the password changes, so update both in Solver.
+
+## 4. Step 2: Choose Objects and Fields
+
+After you connect, Solver lists every object that the connecting user can query, including custom objects. Objects and fields appear under their Salesforce API names.
+
+1. Select the object you want to load, such as `Account` or `Opportunity`. Custom objects end in `__c`.
+2. Select only the fields you need.
+3. Include the `Id` field, which uniquely identifies each record.
+4. To combine objects, load each one separately and include the ID field that links them, such as `AccountId` on `Opportunity`.
+
+> **Tip:** If an object or field is missing, check the connecting user’s permissions in Salesforce first.
+
+## 5. Step 3: Filter the Data
+
+Filters run in Salesforce, so only matching records are sent to Solver. You can combine filters with And, Or, and nested groups.
+
+| Filter | Use it with | Notes |
+| --- | --- | --- |
+| Equals, not equals | Text, picklist, and ID fields | Not for number, checkbox, date, or date-time fields |
+| In a list | Text, picklist, and ID fields | Separate values with commas and no spaces, for example `Open,Closed` |
+| Greater than, less than (with or without equals) | Text fields only | Compares text order, not numeric value |
+| Period | Date and date-time fields | The first and last boundary dates are excluded. See section 7 |
+| Record limit | Any object | Returns up to that many records, in no set order |
+
+> **Note:** A filter with a blank value is ignored, not treated as “is empty.” The load can then return more records than you expect.
+
+## 6. Step 4: Run the Integration
+
+1. Go to **Data** > **Integrations** and select the integration.
+2. Click **Run**. The status moves from **Queued** to **Processing**, then to **Success** or **Fail**.
+3. To stop a run, click **Cancel** while the status is **Processing**.
+4. Compare the record count with the same filter in Salesforce.
+
+To run on a schedule, add the integration to a job.
+
+### Load only recent changes (delta load)
+
+A delta load returns only records whose chosen date-time field is later than a start time. `SystemModstamp` or `LastModifiedDate` usually works best.
+
+> **Important:** A delta load doesn’t detect records that were deleted in Salesforce. Schedule a periodic full load that replaces the existing data. Delta loads also have the AM/PM limitation in section 7: a start time between midnight and 1:00 AM can miss up to 12 hours of changes.
+
+## 7. Limitations
+
+Date-time filters and filter values are the limits most likely to affect your results. Check them before you rely on a filtered load.
+
+### Filters and dates
+
+| Limitation | Effect | What to do |
+| --- | --- | --- |
+| Times in date-time filters lose AM/PM | A start of midnight is sent as 12:00 noon, and 3:00 PM is sent as 3:00 AM. Records near a period boundary can be missed or added | Load a wider range, then filter in Solver |
+| Date-time filters use UTC | Boundaries can be hours off from your local day | Allow for your UTC offset |
+| Period boundaries are excluded | Records dated exactly on the first or last boundary aren’t returned | Start one day earlier and end one day later |
+| Number, checkbox, and date fields can’t use equals, not equals, greater than, less than, or in-a-list filters | Salesforce rejects the query | Use a period filter for dates. Filter numbers and checkboxes in Solver |
+| Apostrophes, backslashes, `&`, and `#` in filter values | The query fails | Filter on the record ID or another field |
+| Plus signs in filter values | Read as a space, so records may not match | Filter on another field |
+| Commas inside a list value | Treated as two separate values | Use a separate equals filter |
+
+### Objects and records
+
+| Limitation | What it means |
+| --- | --- |
+| One object per query | No joins, lookups to related fields, totals, or sorting in Salesforce |
+| No deleted or archived records | Recycle Bin records and archived tasks and events aren’t loaded |
+| Read-only | Solver can’t create, update, or delete Salesforce records |
+| Some objects need a specific filter | Salesforce may reject an unfiltered load of certain system objects |
+
+### Connection and volume
+
+| Limitation | What it means |
+| --- | --- |
+| Standard Salesforce login addresses only | The connector uses `login.salesforce.com` or `test.salesforce.com`. Custom My Domain login addresses can’t be entered |
+| Salesforce API limits | Salesforce returns up to 2,000 records per request, so 100,000 records use at least 50. [Daily limits](https://developer.salesforce.com/docs/platform/salesforce-app-limits-cheatsheet/guide/salesforce-app-limits-platform-api.html) depend on your edition and licenses |
+| No automatic retry in the connector | One failed Salesforce request stops the load of that object |
+| Very wide objects | Salesforce limits each request to 16,384 bytes, including headers. Selecting hundreds of fields can exceed it |
+| Large loads | All records for an object are held in memory before they reach Solver. Split very large objects by period |
+| Salesforce API version 44.0 | Objects and fields that Salesforce added in later versions may not appear. This version is [still supported](https://developer.salesforce.com/docs/platform/api-rest/guide/api-rest-eol.html) |
+
+## 8. Field Type Reference
+
+The connector passes every value to Solver as text, along with a suggested type. Check the type of currency, percent, and ID fields when you map them.
+
+| Salesforce field type | Suggested type in Solver | Notes |
+| --- | --- | --- |
+| Text, picklist, email, phone, URL, text area | Text |  |
+| Record ID | Text |  |
+| Lookup or master-detail (such as `AccountId`) | Integer | The values are text IDs. Map them as text |
+| Number | Decimal, or integer for whole-number fields |  |
+| Currency, percent | Text | Map to a numeric type before you calculate |
+| Checkbox | True/false | Values arrive as `True` or `False` |
+| Date | Date |  |
+| Date/time | Date/time | Values may be converted from UTC to the time zone of the server running the load |
+| Address, geolocation | Text | Arrives as one block of raw text. Select the individual fields instead, such as `BillingCity` |
+
+> **Note:** Empty Salesforce fields arrive as blank text, not as null values.
+
+## 9. Best Practices
+
+- **Sign in through Salesforce.** It keeps working after February 20, 2027, and Solver never handles your password.
+- **Test in Sandbox first.** Confirm fields, filters, and record counts before you connect to Production.
+- **Preview with a record limit.** A small load shows field names and values quickly.
+- **Select only the fields you use.** Smaller requests are faster and less likely to hit Salesforce limits.
+- **Overlap your date ranges.** Match on `Id` in Solver so that overlapping records don’t create duplicates.
+- **Run large loads outside business hours.** Other integrations share the same Salesforce API limit.
+
+## 10. Troubleshooting
+
+| Problem | Solution |
+| --- | --- |
+| The Salesforce login window doesn’t open | Allow pop-ups from Solver in your browser, then try again |
+| Salesforce blocks the app during sign-in | Ask your Salesforce administrator to install the Solver app from **Connected Apps OAuth Usage** |
+| “Could not log into Salesforce with the credentials provided for…” | Check the username, password, security token, consumer key, and consumer secret. Confirm that you chose the right environment. Then check IP restrictions and login hours in Salesforce |
+| Username and password sign-in stopped working | Salesforce may have blocked this method for your org. Switch to Salesforce sign-in |
+| An object or field is missing | Give the connecting user read access in Salesforce, then reconnect |
+| “Salesforce Failed with HTTP error: 400” | Salesforce rejected the query. Remove filters one at a time and check them against section 7 |
+| “Salesforce Failed with HTTP error: 401” | The Salesforce session expired or was revoked. Run the integration again, then reconnect if it still fails |
+| “Salesforce Failed with HTTP error: 403” | Check **API Enabled** and whether your org has reached its daily API limit |
+| “Salesforce Failed with HTTP error: 414” or “431” | The request is too long. Select fewer fields or shorten the filter list |
+| Fewer records than expected | Widen the date range. Check the connecting user’s access to records |
+| More records than expected | Look for a filter with a blank value |
+
+## 11. Glossary
+
+| Term | Definition |
+| --- | --- |
+| **API name** | The name Salesforce uses for an object or field behind the scenes, such as `Close_Reason__c` |
+| **Connected app** | A Salesforce setting that lets another product, such as Solver, access an org |
+| **Consumer key and consumer secret** | The ID and password of a connected app |
+| **Delta load** | A load that brings in only records changed since a start time |
+| **Object** | A Salesforce table, such as `Account` or `Opportunity` |
+| **OAuth** | A sign-in method where you approve access on Salesforce’s login page, without giving Solver your password |
+| **Org** | Your company’s Salesforce environment |
+| **Sandbox** | A copy of your Salesforce org used for testing |
+| **Security token** | A code Salesforce emails to a user, required with the password for some API sign-ins |
+
